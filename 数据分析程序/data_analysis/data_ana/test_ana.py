@@ -115,7 +115,7 @@ unitprice_top["unitPriceValue"].plot(kind="bar")
 """南京二手房房屋户型占比情况"""
 count_fwhx = df['fwhx'].value_counts()[:10]
 count_other_fwhx = pd.Series({"其他":df['fwhx'].value_counts()[10:].count()})
-count_fwhx = count_fwhx.append(count_other_fwhx)
+count_fwhx = pd.concat([count_fwhx, count_other_fwhx])
 count_fwhx.index.name = ""
 count_fwhx.name = ""
 
@@ -148,7 +148,7 @@ count_jzlx.plot(kind="pie",cmap=plt.cm.rainbow,autopct="%3.1f%%")
 """南京二手房房屋朝向分布情况"""
 count_fwcx = df["fwcx"].value_counts()[:15]
 count_other_fwcx = pd.Series({"其他":df['fwcx'].value_counts()[15:].count()})
-count_fwcx = count_fwcx.append(count_other_fwcx)
+count_fwcx = pd.concat([count_fwcx, count_other_fwcx])
 
 fig = plt.figure(figsize=(12,7))
 ax = fig.add_subplot(111)

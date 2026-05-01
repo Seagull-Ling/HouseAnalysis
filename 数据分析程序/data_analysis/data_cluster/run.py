@@ -58,7 +58,7 @@ def loadDataset():
     data_cluster = data_cluster.loc[data_cluster["total"] < 3000]
 
     #转换为numpy数组类型
-    arr_cluster = np.array(data_cluster).astype(np.float)
+    arr_cluster = np.array(data_cluster).astype(float)
     return arr_cluster
 
 

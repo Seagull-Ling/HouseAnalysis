@@ -1,0 +1,650 @@
+{% extends "base.html" %}
+
+{% block title %}地图看房 - 南京二手房分析系统{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+#map {
+    height: 600px;
+    width: 100%;
+    border-radius: 8px;
+}
+.map-container {
+    position: relative;
+}
+.map-controls {
+    position: absolute;
+    top: 10px;
+    left: 50px;
+    z-index: 1000;
+    background: white;
+    padding: 10px;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+}
+.info-card {
+    max-height: 400px;
+    overflow-y: auto;
+}
+.info-card::-webkit-scrollbar {
+    width: 6px;
+}
+.info-card::-webkit-scrollbar-thumb {
+    background: #888;
+    border-radius: 3px;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2 class="mb-4"><i class="bi bi-map"></i> 地图看房</h2>
+        <p class="text-muted mb-4">在地图上查看房源分布，支持区域框选、距离筛选，可切换2D地图和卫星图视图。</p>
+    </div>
+</div>
+
+<div class="row">
+    <!-- 筛选面板 -->
+    <div class="col-md-3 mb-4">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="card-title mb-0"><i class="bi bi-funnel"></i> 筛选条件</h5>
+            </div>
+            <div class="card-body">
+                <!-- 地图类型切换 -->
+                <div class="mb-3">
+                    <label class="form-label"><strong>地图类型</strong></label>
+                    <div class="btn-group w-100">
+                        <input type="radio" class="btn-check" name="mapType" id="mapType2D" value="2d" checked>
+                        <label class="btn btn-outline-primary" for="mapType2D">
+                            <i class="bi bi-map"></i> 2D地图
+                        </label>
+                        <input type="radio" class="btn-check" name="mapType" id="mapTypeSatellite" value="satellite">
+                        <label class="btn btn-outline-primary" for="mapTypeSatellite">
+                            <i class="bi bi-globe"></i> 卫星图
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 区域选择 -->
+                <div class="mb-3">
+                    <label class="form-label"><strong>所在区域</strong></label>
+                    <select class="form-select" id="areaSelect">
+                        <option value="">全部区域</option>
+                    </select>
+                </div>
+
+                <!-- 价格区间 -->
+                <div class="mb-3">
+                    <label class="form-label"><strong>价格区间（万元）</strong></label>
+                    <div class="row">
+                        <div class="col-6">
+                            <input type="number" class="form-control" id="minPrice" placeholder="最低">
+                        </div>
+                        <div class="col-6">
+                            <input type="number" class="form-control" id="maxPrice" placeholder="最高">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 距离筛选 -->
+                <div class="mb-3">
+                    <label class="form-label"><strong>距离筛选</strong></label>
+                    <div class="form-text text-muted mb-2">点击地图设置中心点，或输入坐标</div>
+                    <div class="row mb-2">
+                        <div class="col-6">
+                            <input type="number" class="form-control" id="centerLat" placeholder="纬度" step="0.0001">
+                        </div>
+                        <div class="col-6">
+                            <input type="number" class="form-control" id="centerLng" placeholder="经度" step="0.0001">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">搜索半径（公里）</label>
+                        <input type="range" class="form-range" id="radiusRange" min="1" max="20" value="5">
+                        <div class="d-flex justify-content-between">
+                            <small>1km</small>
+                            <strong id="radiusValue">5km</strong>
+                            <small>20km</small>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-outline-primary btn-sm flex-grow-1" id="enableDistanceFilter">
+                            <i class="bi bi-geo-alt"></i> 启用距离筛选
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm flex-grow-1" id="disableDistanceFilter">
+                            <i class="bi bi-x"></i> 取消
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 框选说明 -->
+                <div class="mb-3">
+                    <label class="form-label"><strong>框选功能</strong></label>
+                    <div class="alert alert-info py-2 mb-0">
+                        <small><i class="bi bi-info-circle"></i> 按住Shift键并在地图上拖动鼠标进行区域框选</small>
+                    </div>
+                </div>
+
+                <!-- 操作按钮 -->
+                <div class="d-grid gap-2">
+                    <button class="btn btn-primary" id="searchBtn">
+                        <i class="bi bi-search"></i> 搜索房源
+                    </button>
+                    <button class="btn btn-outline-secondary" id="resetBtn">
+                        <i class="bi bi-arrow-counterclockwise"></i> 重置条件
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 统计信息 -->
+        <div class="card mt-3">
+            <div class="card-header bg-success text-white">
+                <h5 class="card-title mb-0"><i class="bi bi-bar-chart"></i> 统计信息</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <strong>当前显示房源：</strong>
+                    <span class="badge bg-primary" id="houseCount">0</span> 套
+                </div>
+                <div class="mb-2">
+                    <strong>平均总价：</strong>
+                    <span class="badge bg-success" id="avgTotalPrice">-</span>
+                </div>
+                <div class="mb-2">
+                    <strong>平均单价：</strong>
+                    <span class="badge bg-info" id="avgUnitPrice">-</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 地图区域 -->
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0"><i class="bi bi-map"></i> 地图视图</h5>
+                <div class="btn-group">
+                    <button class="btn btn-light btn-sm" id="zoomIn">
+                        <i class="bi bi-zoom-in"></i>
+                    </button>
+                    <button class="btn btn-light btn-sm" id="zoomOut">
+                        <i class="bi bi-zoom-out"></i>
+                    </button>
+                    <button class="btn btn-light btn-sm" id="resetView">
+                        <i class="bi bi-fullscreen-exit"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-0 map-container">
+                <div id="map"></div>
+                <div class="map-controls">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="showHeatmap">
+                        <label class="form-check-label" for="showHeatmap">显示热力图</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 房源列表 -->
+    <div class="col-md-3 mb-4">
+        <div class="card">
+            <div class="card-header bg-warning text-dark">
+                <h5 class="card-title mb-0"><i class="bi bi-list"></i> 房源列表</h5>
+            </div>
+            <div class="card-body p-0 info-card">
+                <div id="houseList" class="list-group list-group-flush">
+                    <div class="list-group-item text-center text-muted py-5">
+                        <i class="bi bi-info-circle display-4"></i>
+                        <p class="mt-2">请在地图上选择区域或设置筛选条件</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script>
+let map;
+let markers = [];
+let heatLayer = null;
+let distanceFilterEnabled = false;
+let centerMarker = null;
+let radiusCircle = null;
+let selectionBox = null;
+let isSelecting = false;
+let selectionStart = null;
+
+// 地图图层配置
+const tileLayers = {
+    '2d': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors',
+        maxZoom: 19
+    }),
+    'satellite': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: '© Esri',
+        maxZoom: 19
+    })
+};
+
+// 初始化地图
+function initMap() {
+    // 南京中心点
+    const nanjing = [32.0603, 118.7969];
+    
+    map = L.map('map', {
+        center: nanjing,
+        zoom: 11,
+        layers: [tileLayers['2d']]
+    });
+
+    // 添加缩放控制
+    L.control.scale().addTo(map);
+
+    // 加载区域列表
+    loadAreas();
+
+    // 加载初始房源
+    loadMapHouses();
+
+    // 绑定事件
+    bindEvents();
+}
+
+// 加载区域列表
+function loadAreas() {
+    fetch('/api/areas')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const select = document.getElementById('areaSelect');
+                data.data.forEach(area => {
+                    const option = document.createElement('option');
+                    option.value = area;
+                    option.textContent = area;
+                    select.appendChild(option);
+                });
+            }
+        });
+}
+
+// 加载地图房源
+function loadMapHouses() {
+    const params = new URLSearchParams();
+    
+    const area = document.getElementById('areaSelect').value;
+    const minPrice = document.getElementById('minPrice').value;
+    const maxPrice = document.getElementById('maxPrice').value;
+    
+    if (area) params.append('area', area);
+    if (minPrice) params.append('min_price', minPrice);
+    if (maxPrice) params.append('max_price', maxPrice);
+    
+    // 距离筛选
+    if (distanceFilterEnabled) {
+        const centerLat = document.getElementById('centerLat').value;
+        const centerLng = document.getElementById('centerLng').value;
+        const radius = document.getElementById('radiusRange').value;
+        
+        if (centerLat && centerLng) {
+            params.append('center_lat', centerLat);
+            params.append('center_lng', centerLng);
+            params.append('radius', radius);
+        }
+    }
+    
+    // 框选区域
+    if (selectionBox) {
+        const bounds = selectionBox.getBounds();
+        params.append('min_lat', bounds.getSouth());
+        params.append('max_lat', bounds.getNorth());
+        params.append('min_lng', bounds.getWest());
+        params.append('max_lng', bounds.getEast());
+    }
+    
+    fetch('/api/map/houses?' + params.toString())
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                updateMapMarkers(data.data);
+                updateHouseList(data.data);
+                updateStats(data.data);
+            }
+        });
+}
+
+// 更新地图标记
+function updateMapMarkers(houses) {
+    // 清除现有标记
+    markers.forEach(marker => map.removeLayer(marker));
+    markers = [];
+    
+    if (heatLayer) {
+        map.removeLayer(heatLayer);
+        heatLayer = null;
+    }
+    
+    if (houses.length === 0) return;
+    
+    // 创建标记
+    houses.forEach(house => {
+        if (house.lat && house.lng) {
+            const marker = L.circleMarker([house.lat, house.lng], {
+                radius: 6,
+                fillColor: getPriceColor(house.total),
+                color: '#fff',
+                weight: 1,
+                opacity: 1,
+                fillOpacity: 0.8
+            });
+            
+            const popupContent = `
+                <div style="min-width: 200px;">
+                    <h6>${house.communityName || '未知小区'}</h6>
+                    <p class="mb-1"><strong>区域：</strong>${house.areaName || '-'}</p>
+                    <p class="mb-1"><strong>总价：</strong><span class="text-danger">${house.total || '-'}万</span></p>
+                    <p class="mb-1"><strong>单价：</strong>${house.unitPriceValue || '-'}元/㎡</p>
+                    <p class="mb-1"><strong>面积：</strong>${house.jzmj || '-'}㎡</p>
+                    <p class="mb-0"><strong>户型：</strong>${house.fwhx || '-'}</p>
+                </div>
+            `;
+            
+            marker.bindPopup(popupContent);
+            marker.addTo(map);
+            markers.push(marker);
+        }
+    });
+    
+    // 如果启用热力图
+    if (document.getElementById('showHeatmap').checked) {
+        updateHeatmap(houses);
+    }
+}
+
+// 获取价格颜色
+function getPriceColor(price) {
+    if (!price) return '#999';
+    if (price < 150) return '#2ecc71';
+    if (price < 250) return '#3498db';
+    if (price < 400) return '#f39c12';
+    if (price < 600) return '#e74c3c';
+    return '#8e44ad';
+}
+
+// 更新热力图
+function updateHeatmap(houses) {
+    const heatData = houses
+        .filter(h => h.lat && h.lng)
+        .map(h => [h.lat, h.lng, h.total || 100]);
+    
+    if (heatData.length > 0) {
+        heatLayer = L.heatLayer(heatData, {
+            radius: 25,
+            blur: 15,
+            maxZoom: 15
+        }).addTo(map);
+    }
+}
+
+// 更新房源列表
+function updateHouseList(houses) {
+    const listContainer = document.getElementById('houseList');
+    
+    if (houses.length === 0) {
+        listContainer.innerHTML = `
+            <div class="list-group-item text-center text-muted py-5">
+                <i class="bi bi-search display-4"></i>
+                <p class="mt-2">未找到符合条件的房源</p>
+            </div>
+        `;
+        return;
+    }
+    
+    listContainer.innerHTML = houses.slice(0, 20).map(house => `
+        <div class="list-group-item list-group-item-action" 
+             data-lat="${house.lat}" data-lng="${house.lng}">
+            <h6 class="mb-1">${house.communityName || '未知小区'}</h6>
+            <p class="mb-1 text-danger"><strong>${house.total || '-'}万</strong></p>
+            <small class="text-muted">
+                ${house.areaName || '-'} | ${house.jzmj || '-'}㎡ | ${house.fwhx || '-'}
+            </small>
+        </div>
+    `).join('');
+    
+    // 绑定点击事件
+    listContainer.querySelectorAll('.list-group-item').forEach(item => {
+        item.addEventListener('click', function() {
+            const lat = parseFloat(this.dataset.lat);
+            const lng = parseFloat(this.dataset.lng);
+            if (lat && lng) {
+                map.setView([lat, lng], 15);
+                // 找到对应的标记并打开弹窗
+                markers.forEach(marker => {
+                    const mLatLng = marker.getLatLng();
+                    if (Math.abs(mLatLng.lat - lat) < 0.0001 && Math.abs(mLatLng.lng - lng) < 0.0001) {
+                        marker.openPopup();
+                    }
+                });
+            }
+        });
+    });
+}
+
+// 更新统计信息
+function updateStats(houses) {
+    document.getElementById('houseCount').textContent = houses.length;
+    
+    if (houses.length > 0) {
+        const totalPrices = houses.filter(h => h.total).map(h => h.total);
+        const unitPrices = houses.filter(h => h.unitPriceValue).map(h => h.unitPriceValue);
+        
+        if (totalPrices.length > 0) {
+            const avgTotal = totalPrices.reduce((a, b) => a + b, 0) / totalPrices.length;
+            document.getElementById('avgTotalPrice').textContent = avgTotal.toFixed(1) + ' 万';
+        }
+        
+        if (unitPrices.length > 0) {
+            const avgUnit = unitPrices.reduce((a, b) => a + b, 0) / unitPrices.length;
+            document.getElementById('avgUnitPrice').textContent = avgUnit.toFixed(0) + ' 元/㎡';
+        }
+    } else {
+        document.getElementById('avgTotalPrice').textContent = '-';
+        document.getElementById('avgUnitPrice').textContent = '-';
+    }
+}
+
+// 绑定事件
+function bindEvents() {
+    // 地图类型切换
+    document.querySelectorAll('input[name="mapType"]').forEach(radio => {
+        radio.addEventListener('change', function() {
+            Object.values(tileLayers).forEach(layer => map.removeLayer(layer));
+            tileLayers[this.value].addTo(map);
+        });
+    });
+    
+    // 搜索按钮
+    document.getElementById('searchBtn').addEventListener('click', loadMapHouses);
+    
+    // 重置按钮
+    document.getElementById('resetBtn').addEventListener('click', function() {
+        document.getElementById('areaSelect').value = '';
+        document.getElementById('minPrice').value = '';
+        document.getElementById('maxPrice').value = '';
+        document.getElementById('centerLat').value = '';
+        document.getElementById('centerLng').value = '';
+        document.getElementById('radiusRange').value = 5;
+        document.getElementById('radiusValue').textContent = '5km';
+        
+        distanceFilterEnabled = false;
+        
+        if (centerMarker) {
+            map.removeLayer(centerMarker);
+            centerMarker = null;
+        }
+        if (radiusCircle) {
+            map.removeLayer(radiusCircle);
+            radiusCircle = null;
+        }
+        if (selectionBox) {
+            map.removeLayer(selectionBox);
+            selectionBox = null;
+        }
+        
+        map.setView([32.0603, 118.7969], 11);
+        loadMapHouses();
+    });
+    
+    // 半径滑块
+    document.getElementById('radiusRange').addEventListener('input', function() {
+        document.getElementById('radiusValue').textContent = this.value + 'km';
+        if (radiusCircle) {
+            radiusCircle.setRadius(this.value * 1000);
+        }
+    });
+    
+    // 启用距离筛选
+    document.getElementById('enableDistanceFilter').addEventListener('click', function() {
+        const lat = document.getElementById('centerLat').value;
+        const lng = document.getElementById('centerLng').value;
+        
+        if (!lat || !lng) {
+            alert('请先点击地图选择中心点，或输入经纬度坐标');
+            return;
+        }
+        
+        distanceFilterEnabled = true;
+        
+        // 更新中心点标记
+        if (centerMarker) map.removeLayer(centerMarker);
+        if (radiusCircle) map.removeLayer(radiusCircle);
+        
+        centerMarker = L.marker([parseFloat(lat), parseFloat(lng)], {
+            icon: L.divIcon({
+                className: 'custom-div-icon',
+                html: '<div style="background:#e74c3c;width:20px;height:20px;border-radius:50%;border:3px solid #fff;"></div>',
+                iconSize: [20, 20],
+                iconAnchor: [10, 10]
+            })
+        }).addTo(map);
+        
+        const radius = document.getElementById('radiusRange').value * 1000;
+        radiusCircle = L.circle([parseFloat(lat), parseFloat(lng)], {
+            radius: radius,
+            color: '#e74c3c',
+            fillColor: '#e74c3c',
+            fillOpacity: 0.1
+        }).addTo(map);
+        
+        map.fitBounds(radiusCircle.getBounds());
+        loadMapHouses();
+    });
+    
+    // 取消距离筛选
+    document.getElementById('disableDistanceFilter').addEventListener('click', function() {
+        distanceFilterEnabled = false;
+        if (centerMarker) {
+            map.removeLayer(centerMarker);
+            centerMarker = null;
+        }
+        if (radiusCircle) {
+            map.removeLayer(radiusCircle);
+            radiusCircle = null;
+        }
+        loadMapHouses();
+    });
+    
+    // 热力图切换
+    document.getElementById('showHeatmap').addEventListener('change', function() {
+        if (this.checked) {
+            // 重新加载并显示热力图
+            loadMapHouses();
+        } else {
+            if (heatLayer) {
+                map.removeLayer(heatLayer);
+                heatLayer = null;
+            }
+        }
+    });
+    
+    // 缩放控制
+    document.getElementById('zoomIn').addEventListener('click', () => map.zoomIn());
+    document.getElementById('zoomOut').addEventListener('click', () => map.zoomOut());
+    document.getElementById('resetView').addEventListener('click', () => {
+        map.setView([32.0603, 118.7969], 11);
+    });
+    
+    // 地图点击设置中心点
+    map.on('click', function(e) {
+        if (!distanceFilterEnabled) {
+            document.getElementById('centerLat').value = e.latlng.lat.toFixed(6);
+            document.getElementById('centerLng').value = e.latlng.lng.toFixed(6);
+        }
+    });
+    
+    // Shift+拖拽框选
+    map.getContainer().addEventListener('keydown', function(e) {
+        if (e.key === 'Shift') {
+            map.dragging.disable();
+        }
+    });
+    
+    map.getContainer().addEventListener('keyup', function(e) {
+        if (e.key === 'Shift') {
+            map.dragging.enable();
+        }
+    });
+    
+    map.on('mousedown', function(e) {
+        if (e.originalEvent.shiftKey) {
+            isSelecting = true;
+            selectionStart = e.latlng;
+            
+            if (selectionBox) {
+                map.removeLayer(selectionBox);
+            }
+            
+            selectionBox = L.rectangle([selectionStart, selectionStart], {
+                color: '#3498db',
+                weight: 2,
+                fillColor: '#3498db',
+                fillOpacity: 0.2
+            }).addTo(map);
+        }
+    });
+    
+    map.on('mousemove', function(e) {
+        if (isSelecting && selectionBox) {
+            selectionBox.setBounds([selectionStart, e.latlng]);
+        }
+    });
+    
+    map.on('mouseup', function(e) {
+        if (isSelecting) {
+            isSelecting = false;
+            if (selectionBox) {
+                const bounds = selectionBox.getBounds();
+                // 检查是否有实际的框选区域
+                if (bounds.getNorth() - bounds.getSouth() > 0.001 || 
+                    bounds.getEast() - bounds.getWest() > 0.001) {
+                    map.fitBounds(bounds);
+                    loadMapHouses();
+                }
+            }
+        }
+    });
+}
+
+// 初始化
+document.addEventListener('DOMContentLoaded', initMap);
+</script>
+{% endblock %}

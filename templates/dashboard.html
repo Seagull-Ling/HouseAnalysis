@@ -260,9 +260,21 @@ function loadAreas() {
         });
 }
 
-// 加载仪表盘数据
-function loadDashboardData() {
-    fetch('/api/dashboard/stats')
+// 加载仪表盘数据 - 支持筛选参数
+function loadDashboardData(filters) {
+    const params = new URLSearchParams();
+    
+    if (filters) {
+        if (filters.area) params.append('area', filters.area);
+        if (filters.minPrice) params.append('min_price', filters.minPrice);
+        if (filters.maxPrice) params.append('max_price', filters.maxPrice);
+        if (filters.minArea) params.append('min_area', filters.minArea);
+        if (filters.maxArea) params.append('max_area', filters.maxArea);
+    }
+    
+    const url = '/api/dashboard/stats' + (params.toString() ? '?' + params.toString() : '');
+    
+    fetch(url)
         .then(response => response.json())
         .then(data => {
             if (data.success) {
@@ -273,7 +285,7 @@ function loadDashboardData() {
                 drawAreaPriceChart(data.data.area_stats);
                 drawPriceDistributionChart(data.data.price_distribution);
                 drawRoomDistributionChart(data.data.room_distribution);
-                drawScatterChart();
+                drawScatterChart(filters);
                 
                 // 填充表格
                 fillAreaTable(data.data.area_stats);
@@ -457,16 +469,28 @@ function drawRoomDistributionChart(roomDistribution) {
     });
 }
 
-// 绘制散点图
-function drawScatterChart() {
+// 绘制散点图 - 支持筛选参数
+function drawScatterChart(filters) {
     const ctx = document.getElementById('scatterChart').getContext('2d');
     
     if (charts.scatter) {
         charts.scatter.destroy();
     }
     
+    // 构建URL参数
+    const params = new URLSearchParams();
+    params.append('type', 'scatter');
+    
+    if (filters) {
+        if (filters.area) params.append('area', filters.area);
+        if (filters.minPrice) params.append('min_price', filters.minPrice);
+        if (filters.maxPrice) params.append('max_price', filters.maxPrice);
+        if (filters.minArea) params.append('min_area', filters.minArea);
+        if (filters.maxArea) params.append('max_area', filters.maxArea);
+    }
+    
     // 获取散点数据
-    fetch('/api/dashboard/chart?type=scatter')
+    fetch('/api/dashboard/chart?' + params.toString())
         .then(response => response.json())
         .then(data => {
             if (data.success && data.data.length > 0) {
@@ -585,24 +609,19 @@ function bindEvents() {
     });
 }
 
-// 应用筛选
+// 应用筛选 - 真正调用API并更新数据
 function applyFilter() {
-    // 这里可以根据需要实现更复杂的筛选逻辑
-    // 目前我们只在表格中高亮显示选中的区域
-    const selectedArea = document.getElementById('filterArea').value;
+    // 获取所有筛选条件
+    const filters = {
+        area: document.getElementById('filterArea').value,
+        minPrice: document.getElementById('filterMinPrice').value,
+        maxPrice: document.getElementById('filterMaxPrice').value,
+        minArea: document.getElementById('filterMinArea').value,
+        maxArea: document.getElementById('filterMaxArea').value
+    };
     
-    if (selectedArea) {
-        const rows = document.querySelectorAll('#areaDataTable tbody tr');
-        rows.forEach(row => {
-            const areaCell = row.querySelector('td:first-child');
-            if (areaCell.textContent.includes(selectedArea)) {
-                row.classList.add('table-primary');
-                row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            } else {
-                row.classList.remove('table-primary');
-            }
-        });
-    }
+    // 调用API加载筛选后的数据
+    loadDashboardData(filters);
 }
 </script>
 {% endblock %}

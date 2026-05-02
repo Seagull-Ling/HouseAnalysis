@@ -407,16 +407,55 @@ def get_similar_houses(house_id):
 
 @app.route('/api/dashboard/stats', methods=['GET'])
 def get_dashboard_stats():
-    """获取仪表盘统计数据"""
+    """获取仪表盘统计数据 - 支持筛选"""
     try:
+        # 获取筛选参数
+        area = request.args.get('area', '')
+        min_price = request.args.get('min_price', '')
+        max_price = request.args.get('max_price', '')
+        min_area = request.args.get('min_area', '')
+        max_area = request.args.get('max_area', '')
+        
+        # 应用筛选
+        filtered = merged_data.copy()
+        
+        if area:
+            filtered = filtered[filtered['areaName'] == area]
+        if min_price:
+            filtered = filtered[filtered['total'] >= float(min_price)]
+        if max_price:
+            filtered = filtered[filtered['total'] <= float(max_price)]
+        if min_area:
+            filtered = filtered[filtered['jzmj'] >= float(min_area)]
+        if max_area:
+            filtered = filtered[filtered['jzmj'] <= float(max_area)]
+        
+        # 如果筛选后没有数据，返回空结果
+        if len(filtered) == 0:
+            return jsonify({
+                'success': True,
+                'data': {
+                    'overview': {
+                        'total_houses': 0,
+                        'avg_price': 0,
+                        'avg_unit_price': 0,
+                        'avg_area': 0
+                    },
+                    'area_stats': [],
+                    'price_distribution': {},
+                    'area_distribution': {},
+                    'room_distribution': {}
+                }
+            })
+        
         # 基本统计
-        total_houses = len(merged_data)
-        avg_price = merged_data['total'].mean()
-        avg_unit_price = merged_data['unitPriceValue'].mean()
-        avg_area = merged_data['jzmj'].mean()
+        total_houses = len(filtered)
+        avg_price = filtered['total'].mean()
+        avg_unit_price = filtered['unitPriceValue'].mean()
+        avg_area = filtered['jzmj'].mean()
         
         # 区域统计
-        area_stats = merged_data.groupby('areaName').agg({
+        area_stats = filtered.groupby('areaName').agg({
             'id': 'count',
             'total': 'mean',
             'unitPriceValue': 'mean',
@@ -431,18 +470,18 @@ def get_dashboard_stats():
         price_labels = ['0-100万', '100-200万', '200-300万', '300-400万', '400-500万', 
                        '500-600万', '600-800万', '800-1000万', '1000万以上']
         
-        merged_data['price_range'] = pd.cut(merged_data['total'], bins=price_bins, labels=price_labels)
-        price_distribution = merged_data['price_range'].value_counts().sort_index().to_dict()
+        filtered['price_range'] = pd.cut(filtered['total'], bins=price_bins, labels=price_labels)
+        price_distribution = filtered['price_range'].value_counts().sort_index().to_dict()
         
         # 面积分布
         area_bins = [0, 50, 70, 90, 120, 150, 200, float('inf')]
         area_labels = ['0-50㎡', '50-70㎡', '70-90㎡', '90-120㎡', '120-150㎡', '150-200㎡', '200㎡以上']
         
-        merged_data['area_range'] = pd.cut(merged_data['jzmj'], bins=area_bins, labels=area_labels)
-        area_distribution = merged_data['area_range'].value_counts().sort_index().to_dict()
+        filtered['area_range'] = pd.cut(filtered['jzmj'], bins=area_bins, labels=area_labels)
+        area_distribution = filtered['area_range'].value_counts().sort_index().to_dict()
         
         # 户型分布
-        room_distribution = merged_data['rooms'].value_counts().sort_index().to_dict()
+        room_distribution = filtered['rooms'].value_counts().sort_index().to_dict()
         room_distribution = {str(k): v for k, v in room_distribution.items() if 1 <= k <= 5}
         
         return jsonify({
@@ -450,9 +489,9 @@ def get_dashboard_stats():
             'data': {
                 'overview': {
                     'total_houses': int(total_houses),
-                    'avg_price': round(float(avg_price), 2),
-                    'avg_unit_price': round(float(avg_unit_price), 2),
-                    'avg_area': round(float(avg_area), 2)
+                    'avg_price': round(float(avg_price), 2) if pd.notna(avg_price) else 0,
+                    'avg_unit_price': round(float(avg_unit_price), 2) if pd.notna(avg_unit_price) else 0,
+                    'avg_area': round(float(avg_area), 2) if pd.notna(avg_area) else 0
                 },
                 'area_stats': area_stats.to_dict('records'),
                 'price_distribution': price_distribution,
@@ -465,15 +504,32 @@ def get_dashboard_stats():
 
 @app.route('/api/dashboard/chart', methods=['GET'])
 def get_chart_data():
-    """获取图表数据"""
+    """获取图表数据 - 支持筛选"""
     try:
         chart_type = request.args.get('type', 'area_price')
         area = request.args.get('area', '')
+        min_price = request.args.get('min_price', '')
+        max_price = request.args.get('max_price', '')
+        min_area = request.args.get('min_area', '')
+        max_area = request.args.get('max_area', '')
         
+        # 应用筛选
         filtered = merged_data.copy()
         
         if area:
             filtered = filtered[filtered['areaName'] == area]
+        if min_price:
+            filtered = filtered[filtered['total'] >= float(min_price)]
+        if max_price:
+            filtered = filtered[filtered['total'] <= float(max_price)]
+        if min_area:
+            filtered = filtered[filtered['jzmj'] >= float(min_area)]
+        if max_area:
+            filtered = filtered[filtered['jzmj'] <= float(max_area)]
+        
+        # 如果筛选后没有数据
+        if len(filtered) == 0:
+            return jsonify({'success': True, 'data': []})
         
         if chart_type == 'area_price':
             # 区域平均价格

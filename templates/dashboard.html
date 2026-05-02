@@ -1,0 +1,608 @@
+{% extends "base.html" %}
+
+{% block title %}数据仪表盘 - 南京二手房分析系统{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2 class="mb-4"><i class="bi bi-bar-chart"></i> 数据仪表盘</h2>
+        <p class="text-muted mb-4">通过可视化图表展示南京二手房市场的核心数据指标，支持动态筛选和交互。</p>
+    </div>
+</div>
+
+<!-- 筛选面板 -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h5 class="card-title mb-0"><i class="bi bi-funnel"></i> 数据筛选</h5>
+            </div>
+            <div class="card-body">
+                <div class="row align-items-end">
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label"><strong>区域筛选</strong></label>
+                        <select class="form-select" id="filterArea">
+                            <option value="">全部区域</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label"><strong>价格区间（万元）</strong></label>
+                        <div class="row">
+                            <div class="col-6">
+                                <input type="number" class="form-control" id="filterMinPrice" placeholder="最低">
+                            </div>
+                            <div class="col-6">
+                                <input type="number" class="form-control" id="filterMaxPrice" placeholder="最高">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label"><strong>面积区间（㎡）</strong></label>
+                        <div class="row">
+                            <div class="col-6">
+                                <input type="number" class="form-control" id="filterMinArea" placeholder="最小">
+                            </div>
+                            <div class="col-6">
+                                <input type="number" class="form-control" id="filterMaxArea" placeholder="最大">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3 d-flex gap-2">
+                        <button class="btn btn-primary flex-grow-1" id="applyFilterBtn">
+                            <i class="bi bi-check-circle"></i> 应用筛选
+                        </button>
+                        <button class="btn btn-outline-secondary flex-grow-1" id="resetFilterBtn">
+                            <i class="bi bi-arrow-counterclockwise"></i> 重置
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 核心指标卡片 -->
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="card text-white bg-gradient-primary">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h6 class="card-title">总房源数</h6>
+                        <p class="card-text display-6" id="statTotalHouses">-</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-house-door display-4 opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card text-white bg-gradient-success">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h6 class="card-title">平均总价</h6>
+                        <p class="card-text display-6" id="statAvgPrice">-</p>
+                        <small>万元/套</small>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-cash-stack display-4 opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card text-white bg-gradient-warning">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h6 class="card-title">平均单价</h6>
+                        <p class="card-text display-6" id="statAvgUnitPrice">-</p>
+                        <small>元/平方米</small>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-tag display-4 opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card text-white bg-gradient-danger">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h6 class="card-title">平均面积</h6>
+                        <p class="card-text display-6" id="statAvgArea">-</p>
+                        <small>平方米</small>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-aspect-ratio display-4 opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 第一行图表 -->
+<div class="row mb-4">
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-bar-chart-fill text-primary"></i> 各区域房价对比
+                </h5>
+            </div>
+            <div class="card-body">
+                <canvas id="areaPriceChart" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-pie-chart-fill text-success"></i> 价格分布
+                </h5>
+            </div>
+            <div class="card-body">
+                <canvas id="priceDistributionChart" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 第二行图表 -->
+<div class="row mb-4">
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-graph-up text-warning"></i> 户型分布
+                </h5>
+            </div>
+            <div class="card-body">
+                <canvas id="roomDistributionChart" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-scatter-chart text-info"></i> 总价与面积关系
+                </h5>
+            </div>
+            <div class="card-body">
+                <canvas id="scatterChart" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 区域详细数据表格 -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-table text-dark"></i> 各区域详细数据
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover" id="areaDataTable">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>区域</th>
+                                <th>房源数量</th>
+                                <th>平均总价（万）</th>
+                                <th>平均单价（元/㎡）</th>
+                                <th>平均面积（㎡）</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- 数据将通过JS填充 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<style>
+.bg-gradient-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+.bg-gradient-success {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+}
+.bg-gradient-warning {
+    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+}
+.bg-gradient-danger {
+    background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+}
+</style>
+
+<script>
+let charts = {};
+
+// 初始化
+document.addEventListener('DOMContentLoaded', function() {
+    loadAreas();
+    loadDashboardData();
+    bindEvents();
+});
+
+// 加载区域列表
+function loadAreas() {
+    fetch('/api/areas')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const select = document.getElementById('filterArea');
+                data.data.forEach(area => {
+                    const option = document.createElement('option');
+                    option.value = area;
+                    option.textContent = area;
+                    select.appendChild(option);
+                });
+            }
+        });
+}
+
+// 加载仪表盘数据
+function loadDashboardData() {
+    fetch('/api/dashboard/stats')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // 更新统计卡片
+                updateStats(data.data.overview);
+                
+                // 绘制图表
+                drawAreaPriceChart(data.data.area_stats);
+                drawPriceDistributionChart(data.data.price_distribution);
+                drawRoomDistributionChart(data.data.room_distribution);
+                drawScatterChart();
+                
+                // 填充表格
+                fillAreaTable(data.data.area_stats);
+            }
+        });
+}
+
+// 更新统计卡片
+function updateStats(overview) {
+    document.getElementById('statTotalHouses').textContent = overview.total_houses;
+    document.getElementById('statAvgPrice').textContent = overview.avg_price;
+    document.getElementById('statAvgUnitPrice').textContent = overview.avg_unit_price;
+    document.getElementById('statAvgArea').textContent = overview.avg_area;
+}
+
+// 绘制区域价格对比图
+function drawAreaPriceChart(areaStats) {
+    const ctx = document.getElementById('areaPriceChart').getContext('2d');
+    
+    // 按房源数量排序，取前10个
+    const sorted = areaStats.sort((a, b) => b.count - a.count).slice(0, 10);
+    
+    // 销毁旧图表
+    if (charts.areaPrice) {
+        charts.areaPrice.destroy();
+    }
+    
+    charts.areaPrice = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: sorted.map(item => item.area),
+            datasets: [
+                {
+                    label: '平均总价（万）',
+                    data: sorted.map(item => item.avg_total),
+                    backgroundColor: 'rgba(54, 162, 235, 0.7)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1,
+                    yAxisID: 'y'
+                },
+                {
+                    label: '平均单价（千元/㎡）',
+                    data: sorted.map(item => item.avg_unit_price / 1000),
+                    backgroundColor: 'rgba(255, 99, 132, 0.7)',
+                    borderColor: 'rgba(255, 99, 132, 1)',
+                    borderWidth: 1,
+                    yAxisID: 'y1'
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+                mode: 'index',
+                intersect: false
+            },
+            scales: {
+                y: {
+                    type: 'linear',
+                    display: true,
+                    position: 'left',
+                    title: {
+                        display: true,
+                        text: '总价（万）'
+                    }
+                },
+                y1: {
+                    type: 'linear',
+                    display: true,
+                    position: 'right',
+                    title: {
+                        display: true,
+                        text: '单价（千/㎡）'
+                    },
+                    grid: {
+                        drawOnChartArea: false
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    position: 'top'
+                }
+            }
+        }
+    });
+}
+
+// 绘制价格分布图
+function drawPriceDistributionChart(priceDistribution) {
+    const ctx = document.getElementById('priceDistributionChart').getContext('2d');
+    
+    if (charts.priceDistribution) {
+        charts.priceDistribution.destroy();
+    }
+    
+    const labels = Object.keys(priceDistribution);
+    const values = Object.values(priceDistribution);
+    
+    charts.priceDistribution = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: labels,
+            datasets: [{
+                data: values,
+                backgroundColor: [
+                    'rgba(255, 99, 132, 0.8)',
+                    'rgba(54, 162, 235, 0.8)',
+                    'rgba(255, 206, 86, 0.8)',
+                    'rgba(75, 192, 192, 0.8)',
+                    'rgba(153, 102, 255, 0.8)',
+                    'rgba(255, 159, 64, 0.8)',
+                    'rgba(199, 199, 199, 0.8)',
+                    'rgba(83, 102, 255, 0.8)',
+                    'rgba(255, 99, 255, 0.8)'
+                ],
+                borderWidth: 2,
+                borderColor: '#fff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'right'
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const label = context.label || '';
+                            const value = context.raw || 0;
+                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                            const percentage = Math.round((value / total) * 100);
+                            return `${label}: ${value}套 (${percentage}%)`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+// 绘制户型分布图
+function drawRoomDistributionChart(roomDistribution) {
+    const ctx = document.getElementById('roomDistributionChart').getContext('2d');
+    
+    if (charts.roomDistribution) {
+        charts.roomDistribution.destroy();
+    }
+    
+    const labels = Object.keys(roomDistribution).map(k => k + '室');
+    const values = Object.values(roomDistribution);
+    
+    charts.roomDistribution = new Chart(ctx, {
+        type: 'polarArea',
+        data: {
+            labels: labels,
+            datasets: [{
+                data: values,
+                backgroundColor: [
+                    'rgba(255, 99, 132, 0.7)',
+                    'rgba(54, 162, 235, 0.7)',
+                    'rgba(255, 206, 86, 0.7)',
+                    'rgba(75, 192, 192, 0.7)',
+                    'rgba(153, 102, 255, 0.7)'
+                ],
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'right'
+                }
+            }
+        }
+    });
+}
+
+// 绘制散点图
+function drawScatterChart() {
+    const ctx = document.getElementById('scatterChart').getContext('2d');
+    
+    if (charts.scatter) {
+        charts.scatter.destroy();
+    }
+    
+    // 获取散点数据
+    fetch('/api/dashboard/chart?type=scatter')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success && data.data.length > 0) {
+                const scatterData = data.data.map(item => ({
+                    x: item.jzmj,
+                    y: item.total,
+                    r: Math.min(Math.max(item.unitPriceValue / 5000, 3), 10)
+                }));
+                
+                charts.scatter = new Chart(ctx, {
+                    type: 'bubble',
+                    data: {
+                        datasets: [{
+                            label: '房源',
+                            data: scatterData,
+                            backgroundColor: function(context) {
+                                const value = context.raw;
+                                if (!value) return 'rgba(54, 162, 235, 0.6)';
+                                // 根据总价颜色渐变
+                                const price = value.y;
+                                if (price < 200) return 'rgba(75, 192, 192, 0.6)';
+                                if (price < 400) return 'rgba(54, 162, 235, 0.6)';
+                                if (price < 600) return 'rgba(255, 206, 86, 0.6)';
+                                return 'rgba(255, 99, 132, 0.6)';
+                            },
+                            borderColor: 'rgba(255, 255, 255, 0.8)',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: '建筑面积（㎡）'
+                                }
+                            },
+                            y: {
+                                title: {
+                                    display: true,
+                                    text: '总价（万元）'
+                                }
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                display: false
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        const point = context.raw;
+                                        return [
+                                            `面积: ${point.x}㎡`,
+                                            `总价: ${point.y}万`
+                                        ];
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        });
+}
+
+// 填充区域数据表格
+function fillAreaTable(areaStats) {
+    const tbody = document.querySelector('#areaDataTable tbody');
+    
+    // 按房源数量排序
+    const sorted = areaStats.sort((a, b) => b.count - a.count);
+    
+    tbody.innerHTML = sorted.map((item, index) => `
+        <tr>
+            <td>
+                ${index < 3 ? '<span class="badge bg-danger me-2">Top ' + (index + 1) + '</span>' : ''}
+                ${item.area}
+            </td>
+            <td>${item.count}</td>
+            <td class="text-primary"><strong>${item.avg_total.toFixed(1)}</strong></td>
+            <td class="text-danger"><strong>${item.avg_unit_price.toFixed(0)}</strong></td>
+            <td>${item.avg_area.toFixed(1)}</td>
+            <td>
+                <button class="btn btn-sm btn-outline-primary filter-area" data-area="${item.area}">
+                    <i class="bi bi-filter"></i> 筛选
+                </button>
+            </td>
+        </tr>
+    `).join('');
+    
+    // 绑定筛选按钮事件
+    tbody.querySelectorAll('.filter-area').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.getElementById('filterArea').value = this.dataset.area;
+            applyFilter();
+        });
+    });
+}
+
+// 绑定事件
+function bindEvents() {
+    // 应用筛选
+    document.getElementById('applyFilterBtn').addEventListener('click', applyFilter);
+    
+    // 重置筛选
+    document.getElementById('resetFilterBtn').addEventListener('click', function() {
+        document.getElementById('filterArea').value = '';
+        document.getElementById('filterMinPrice').value = '';
+        document.getElementById('filterMaxPrice').value = '';
+        document.getElementById('filterMinArea').value = '';
+        document.getElementById('filterMaxArea').value = '';
+        loadDashboardData();
+    });
+}
+
+// 应用筛选
+function applyFilter() {
+    // 这里可以根据需要实现更复杂的筛选逻辑
+    // 目前我们只在表格中高亮显示选中的区域
+    const selectedArea = document.getElementById('filterArea').value;
+    
+    if (selectedArea) {
+        const rows = document.querySelectorAll('#areaDataTable tbody tr');
+        rows.forEach(row => {
+            const areaCell = row.querySelector('td:first-child');
+            if (areaCell.textContent.includes(selectedArea)) {
+                row.classList.add('table-primary');
+                row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } else {
+                row.classList.remove('table-primary');
+            }
+        });
+    }
+}
+</script>
+{% endblock %}

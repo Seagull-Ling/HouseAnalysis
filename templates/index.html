@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+
+{% block title %}首页 - 南京二手房分析系统{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="jumbotron bg-light p-5 rounded">
+            <h1 class="display-4">南京二手房分析系统</h1>
+            <p class="lead">基于Python数据分析技术，为您提供全面的南京二手房数据分析服务。</p>
+            <hr class="my-4">
+            <p>系统包含地图看房、个性化推荐和数据仪表盘三大功能模块，帮助您更好地了解南京二手房市场。</p>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-map display-1 text-primary mb-3"></i>
+                <h5 class="card-title">地图看房</h5>
+                <p class="card-text">在地图上直观查看房源分布，支持区域框选和距离筛选，同时支持2D地图和卫星图两种视图模式。</p>
+                <a href="{{ url_for('map_view') }}" class="btn btn-primary">
+                    <i class="bi bi-arrow-right"></i> 进入地图看房
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-star display-1 text-success mb-3"></i>
+                <h5 class="card-title">个性化推荐</h5>
+                <p class="card-text">根据您的预算、区域偏好和户型需求，智能推荐合适的房源，并提供相似房源推荐功能。</p>
+                <a href="{{ url_for('recommendation') }}" class="btn btn-success">
+                    <i class="bi bi-arrow-right"></i> 获取推荐
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-bar-chart display-1 text-info mb-3"></i>
+                <h5 class="card-title">数据仪表盘</h5>
+                <p class="card-text">通过可视化图表展示房价分布、区域热度、房源数量变化等核心信息，支持动态筛选和交互。</p>
+                <a href="{{ url_for('dashboard') }}" class="btn btn-info">
+                    <i class="bi bi-arrow-right"></i> 查看数据
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 统计概览 -->
+<div class="row mt-4">
+    <div class="col-12">
+        <h3 class="mb-4">市场概览</h3>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card text-white bg-primary">
+            <div class="card-body">
+                <h5 class="card-title">总房源数</h5>
+                <p class="card-text display-6" id="total-houses">-</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card text-white bg-success">
+            <div class="card-body">
+                <h5 class="card-title">平均总价</h5>
+                <p class="card-text display-6" id="avg-price">-</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card text-white bg-warning">
+            <div class="card-body">
+                <h5 class="card-title">平均单价</h5>
+                <p class="card-text display-6" id="avg-unit-price">-</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card text-white bg-danger">
+            <div class="card-body">
+                <h5 class="card-title">平均面积</h5>
+                <p class="card-text display-6" id="avg-area">-</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 图表区域 -->
+<div class="row mt-4">
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">各区域房源数量</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="areaChart" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">价格分布</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="priceChart" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 加载统计数据
+    fetch('/api/dashboard/stats')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const overview = data.data.overview;
+                document.getElementById('total-houses').textContent = overview.total_houses + ' 套';
+                document.getElementById('avg-price').textContent = overview.avg_price + ' 万';
+                document.getElementById('avg-unit-price').textContent = overview.avg_unit_price + ' 元/㎡';
+                document.getElementById('avg-area').textContent = overview.avg_area + ' ㎡';
+                
+                // 绘制区域图表
+                const areaStats = data.data.area_stats.slice(0, 10);
+                drawAreaChart(areaStats);
+                
+                // 绘制价格分布图表
+                drawPriceChart(data.data.price_distribution);
+            }
+        });
+});
+
+function drawAreaChart(data) {
+    const ctx = document.getElementById('areaChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: data.map(item => item.area),
+            datasets: [{
+                label: '房源数量',
+                data: data.map(item => item.count),
+                backgroundColor: 'rgba(54, 162, 235, 0.7)',
+                borderColor: 'rgba(54, 162, 235, 1)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+}
+
+function drawPriceChart(data) {
+    const ctx = document.getElementById('priceChart').getContext('2d');
+    const labels = Object.keys(data);
+    const values = Object.values(data);
+    
+    new Chart(ctx, {
+        type: 'pie',
+        data: {
+            labels: labels,
+            datasets: [{
+                data: values,
+                backgroundColor: [
+                    'rgba(255, 99, 132, 0.7)',
+                    'rgba(54, 162, 235, 0.7)',
+                    'rgba(255, 206, 86, 0.7)',
+                    'rgba(75, 192, 192, 0.7)',
+                    'rgba(153, 102, 255, 0.7)',
+                    'rgba(255, 159, 64, 0.7)',
+                    'rgba(199, 199, 199, 0.7)',
+                    'rgba(83, 102, 255, 0.7)',
+                    'rgba(255, 99, 255, 0.7)'
+                ]
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'right'
+                }
+            }
+        }
+    });
+}
+</script>
+{% endblock %}
